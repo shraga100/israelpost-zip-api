@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>איתור מיקוד · דואר ישראל API</title>
+<style>
+  :root {
+    --red: #e2231a; --red-dark: #b81b14; --ink: #1a1a2e; --muted: #6b7280;
+    --bg: #f4f5f7; --card: #ffffff; --border: #e3e6ea; --ok: #0a7d36; --code-bg: #0f172a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--bg);
+    color: var(--ink); line-height: 1.6;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 18px 80px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0 0 24px; color: var(--muted); }
+  .badge { display: inline-block; background: var(--red); color: #fff; font-size: 12px;
+    padding: 2px 9px; border-radius: 99px; vertical-align: middle; margin-inline-start: 8px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px; margin-bottom: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; }
+  .tab { flex: 0 0 auto; padding: 8px 18px; border-radius: 99px; border: 1px solid var(--border);
+    background: #fff; cursor: pointer; font-size: 14px; font-family: inherit; color: var(--ink); }
+  .tab.active { background: var(--red); color: #fff; border-color: var(--red); }
+  .field { position: relative; margin-bottom: 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  input {
+    width: 100%; padding: 11px 13px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 15px; font-family: inherit; outline: none; transition: border-color .15s;
+  }
+  input:focus { border-color: var(--red); }
+  .row { display: flex; gap: 12px; } .row > * { flex: 1; }
+  .ac { position: absolute; top: 100%; inset-inline: 0; z-index: 30; background: #fff;
+    border: 1px solid var(--border); border-radius: 10px; margin-top: 4px; max-height: 230px;
+    overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.10); display: none; }
+  .ac.show { display: block; }
+  .ac div { padding: 9px 13px; cursor: pointer; font-size: 14px; }
+  .ac div:hover, .ac div.hl { background: #fde8e7; }
+  button.go {
+    width: 100%; background: var(--red); color: #fff; border: 0; padding: 13px;
+    font-size: 16px; font-weight: 600; border-radius: 10px; cursor: pointer; font-family: inherit;
+    margin-top: 6px;
+  }
+  button.go:hover { background: var(--red-dark); }
+  button.go:disabled { background: #cbd0d6; cursor: not-allowed; }
+  .result { margin-top: 18px; padding: 18px; border-radius: 12px; background: #f0fdf4;
+    border: 1px solid #bbf7d0; display: none; }
+  .result.show { display: block; } .result.err { background: #fef2f2; border-color: #fecaca; }
+  .zip { font-size: 34px; font-weight: 800; letter-spacing: 2px; color: var(--ok); direction: ltr; }
+  .result.err .zip { color: var(--red); font-size: 18px; }
+  .result .msg { color: var(--muted); font-size: 14px; }
+  details { margin-top: 10px; } summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  pre { background: var(--code-bg); color: #e2e8f0; padding: 16px; border-radius: 10px;
+    overflow-x: auto; direction: ltr; text-align: left; font-size: 13px; line-height: 1.5;
+    font-family: "Consolas", "Courier New", monospace; }
+  pre.small { margin: 0; }
+  h2 { font-size: 20px; margin: 32px 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { background: #fafbfc; font-weight: 600; }
+  code.inline { background: #eef0f2; padding: 1px 6px; border-radius: 5px; direction: ltr;
+    display: inline-block; font-family: "Consolas", monospace; font-size: 13px; }
+  .note { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 14px;
+    font-size: 14px; margin-top: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 30px; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff;
+    border-top-color: transparent; border-radius: 50%; animation: sp .7s linear infinite;
+    vertical-align: middle; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>איתור מיקוד · דואר ישראל <span class="badge">API לא רשמי</span></h1>
+    <p>חיפוש חי דרך שרת Node מקומי + תיעוד ודוגמאות קוד בכמה שפות.</p>
+  </header>
+
+  <!-- ========== חיפוש חי ========== -->
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" data-mode="address">לפי כתובת</button>
+      <button class="tab" data-mode="pob">לפי ת.ד</button>
+    </div>
+
+    <!-- מצב כתובת -->
+    <div id="form-address">
+      <div class="field">
+        <label>יישוב</label>
+        <input id="city" autocomplete="off" placeholder="התחל להקליד שם יישוב…">
+        <div class="ac" id="city-ac"></div>
+      </div>
+      <div class="field">
+        <label>רחוב</label>
+        <input id="street" autocomplete="off" placeholder="בחר יישוב תחילה…" disabled>
+        <div class="ac" id="street-ac"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>מספר בית</label><input id="house" inputmode="numeric" placeholder="לדוגמה 100"></div>
+        <div class="field"><label>כניסה (אופציונלי)</label><input id="entry" placeholder="א / ריק"></div>
+      </div>
+      <button class="go" id="go-address" disabled>חיפוש מיקוד</button>
+    </div>
+
+    <!-- מצב ת.ד -->
+    <div id="form-pob" style="display:none">
+      <div class="field">
+        <label>יישוב</label>
+        <input id="city2" autocomplete="off" placeholder="התחל להקליד שם יישוב…">
+        <div class="ac" id="city2-ac"></div>
+      </div>
+      <div class="field"><label>מספר תיבת דואר</label><input id="pob" inputmode="numeric" placeholder="לדוגמה 100"></div>
+      <button class="go" id="go-pob" disabled>חיפוש מיקוד</button>
+    </div>
+
+    <div class="result" id="result">
+      <div class="zip" id="zip"></div>
+      <div class="msg" id="msg"></div>
+      <details><summary>תגובת JSON גולמית</summary><pre class="small" id="raw"></pre></details>
+    </div>
+  </div>
+
+  <!-- ========== תיעוד ========== -->
+  <h2>איך זה עובד</h2>
+  <div class="card">
+    <p>בסיס: <code class="inline">https://apimftprd.israelpost.co.il/mypost-zip/</code> — כל הקריאות <b>GET</b>, מחזירות JSON.
+       האימות היחיד הוא header קבוע:</p>
+    <pre class="small">Ocp-Apim-Subscription-Key: 5ccb5b137e7444d885be752eda7f767a</pre>
+    <p style="margin-top:14px">אין צורך ב-reCAPTCHA, cookies או טוקן משתמש. הזרימה בת 3 השלבים:</p>
+    <table>
+      <tr><th>שלב</th><th>Endpoint</th><th>מחזיר</th></tr>
+      <tr><td>1. יישוב</td><td><code class="inline">getcities-lang?CityStartsWith=&Lang=he</code></td><td><code class="inline">CityID</code> (שדה id)</td></tr>
+      <tr><td>2. רחוב</td><td><code class="inline">GetStreets-lang?CityID=&SearchMode=ID-StartsWith&StartsWith=&Lang=he</code></td><td><code class="inline">StreetID</code> (שדה id)</td></tr>
+      <tr><td>3. מיקוד</td><td><code class="inline">SearchZip-Lang?CityID=&StreetID=&House=&Lang=he&ByMaanimID=true</code></td><td><code class="inline">Result.zip</code></td></tr>
+      <tr><td>3'. מיקוד ת.ד</td><td><code class="inline">SearchZip-Lang?CityID=&POB=&Lang=he&ByMaanimID=true</code></td><td><code class="inline">Result.zip</code></td></tr>
+    </table>
+    <div class="note">⚠️ זהו API פנימי לא מתועד של דואר ישראל — ללא SLA, עלול להשתנות והמפתח עלול להתחלף.
+       בקריאה ישירה מהדפדפן (origin אחר) ה-CORS חוסם — לכן הפרויקט הזה מריץ שרת Node שמשמש פרוקסי.</div>
+  </div>
+
+  <!-- ========== דוגמאות קוד ========== -->
+  <h2>דוגמאות שימוש</h2>
+  <div class="card">
+    <div class="tabs" id="lang-tabs">
+      <button class="tab active" data-lang="curl">cURL</button>
+      <button class="tab" data-lang="python">Python</button>
+      <button class="tab" data-lang="php">PHP</button>
+      <button class="tab" data-lang="node">Node.js</button>
+      <button class="tab" data-lang="ruby">Ruby</button>
+    </div>
+    <pre id="code-block"></pre>
+  </div>
+
+  <footer>נבנה מתוך חקירת התעבורה של doar.israelpost.co.il · לשימוש אישי/חינוכי</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const sel = { cityId: null, streetId: null, cityId2: null };
+
+// ----- עזר: debounce -----
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+// ----- אוטוקומפליט גנרי -----
+function setupAutocomplete(inputEl, acEl, fetchItems, onPick) {
+  let items = [], hl = -1;
+  const render = () => {
+    acEl.innerHTML = items.map((it, i) =>
+      `<div data-i="${i}" class="${i === hl ? 'hl' : ''}">${it.n}</div>`).join('');
+    acEl.classList.toggle('show', items.length > 0);
+  };
+  const pick = (i) => {
+    const it = items[i]; if (!it) return;
+    inputEl.value = it.n; acEl.classList.remove('show'); items = []; onPick(it);
+  };
+  acEl.addEventListener('mousedown', (e) => {
+    const d = e.target.closest('[data-i]'); if (d) { e.preventDefault(); pick(+d.dataset.i); }
+  });
+  inputEl.addEventListener('input', debounce(async () => {
+    onPick(null); hl = -1;
+    const q = inputEl.value.trim();
+    if (q.length < 1) { items = []; render(); return; }
+    try { items = (await fetchItems(q)) || []; } catch { items = []; }
+    render();
+  }, 250));
+  inputEl.addEventListener('keydown', (e) => {
+    if (!acEl.classList.contains('show')) return;
+    if (e.key === 'ArrowDown') { hl = Math.min(hl + 1, items.length - 1); render(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { hl = Math.max(hl - 1, 0); render(); e.preventDefault(); }
+    else if (e.key === 'Enter') { pick(hl < 0 ? 0 : hl); e.preventDefault(); }
+    else if (e.key === 'Escape') { acEl.classList.remove('show'); }
+  });
+  inputEl.addEventListener('blur', () => setTimeout(() => acEl.classList.remove('show'), 150));
+}
+
+async function api(path) {
+  const r = await fetch(path);
+  const j = await r.json();
+  return j;
+}
+
+// ----- מצב כתובת -----
+setupAutocomplete($('city'), $('city-ac'),
+  (q) => api('/api/cities?q=' + encodeURIComponent(q)).then(j => j.Result),
+  (it) => {
+    sel.cityId = it ? it.id : null;
+    $('street').disabled = !it;
+    $('street').value = ''; sel.streetId = null;
+    $('street').placeholder = it ? 'התחל להקליד שם רחוב…' : 'בחר יישוב תחילה…';
+    refreshAddrBtn();
+  });
+
+setupAutocomplete($('street'), $('street-ac'),
+  (q) => api('/api/streets?cityId=' + sel.cityId + '&q=' + encodeURIComponent(q)).then(j => j.Result),
+  (it) => { sel.streetId = it ? it.id : null; refreshAddrBtn(); });
+
+function refreshAddrBtn() {
+  $('go-address').disabled = !(sel.cityId && sel.streetId && $('house').value.trim());
+}
+$('house').addEventListener('input', refreshAddrBtn);
+
+$('go-address').addEventListener('click', async () => {
+  const btn = $('go-address'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try {
+    const j = await api(`/api/zip?cityId=${sel.cityId}&streetId=${sel.streetId}` +
+      `&house=${encodeURIComponent($('house').value.trim())}&entry=${encodeURIComponent($('entry').value.trim())}`);
+    showResult(j);
+  } catch (e) { showError(e); }
+  btn.innerHTML = 'חיפוש מיקוד'; refreshAddrBtn();
+});
+
+// ----- מצב ת.ד -----
+setupAutocomplete($('city2'), $('city2-ac'),
+  (q) => api('/api/cities?q=' + encodeURIComponent(q)).then(j => j.Result),
+  (it) => { sel.cityId2 = it ? it.id : null; refreshPobBtn(); });
+
+function refreshPobBtn() { $('go-pob').disabled = !(sel.cityId2 && $('pob').value.trim()); }
+$('pob').addEventListener('input', refreshPobBtn);
+
+$('go-pob').addEventListener('click', async () => {
+  const btn = $('go-pob'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try {
+    const j = await api(`/api/zip-pob?cityId=${sel.cityId2}&pob=${encodeURIComponent($('pob').value.trim())}`);
+    showResult(j);
+  } catch (e) { showError(e); }
+  btn.innerHTML = 'חיפוש מיקוד'; refreshPobBtn();
+});
+
+// ----- הצגת תוצאה -----
+function showResult(j) {
+  const box = $('result'); box.className = 'result show';
+  $('raw').textContent = JSON.stringify(j, null, 2);
+  const zip = j && j.Result && j.Result.zip;
+  if (j && j.ReturnCode === 0 && zip && zip !== '0000000') {
+    $('zip').textContent = zip;
+    $('msg').textContent = (j.Result.messageResult || '').replace(zip, '').trim();
+  } else {
+    box.classList.add('err');
+    $('zip').textContent = 'לא נמצא מיקוד';
+    $('msg').textContent = (j && j.ErrorMessage) || (j.Result && j.Result.messageResult) || 'נסה כתובת אחרת';
+  }
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function showError(e) {
+  const box = $('result'); box.className = 'result show err';
+  $('zip').textContent = 'שגיאה'; $('msg').textContent = String(e); $('raw').textContent = '';
+}
+
+// ----- מעבר בין מצב כתובת/ת.ד -----
+document.querySelectorAll('.tabs .tab[data-mode]').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab[data-mode]').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  const addr = t.dataset.mode === 'address';
+  $('form-address').style.display = addr ? '' : 'none';
+  $('form-pob').style.display = addr ? 'none' : '';
+  $('result').className = 'result';
+}));
+
+// =========================================================
+//  דוגמאות קוד
+// =========================================================
+const KEY = '5ccb5b137e7444d885be752eda7f767a';
+const examples = {
+curl: `# 1) יישוב -> CityID
+curl -G "https://apimftprd.israelpost.co.il/mypost-zip/getcities-lang" \\
+  -H "Ocp-Apim-Subscription-Key: ${KEY}" \\
+  --data-urlencode "CityStartsWith=תל א" \\
+  --data-urlencode "Lang=he"
+
+# 2) רחוב -> StreetID
+curl -G "https://apimftprd.israelpost.co.il/mypost-zip/GetStreets-lang" \\
+  -H "Ocp-Apim-Subscription-Key: ${KEY}" \\
+  --data-urlencode "CityID=1212" \\
+  --data-urlencode "SearchMode=ID-StartsWith" \\
+  --data-urlencode "StartsWith=דיזנגוף" \\
+  --data-urlencode "Lang=he"
+
+# 3) מיקוד
+curl -G "https://apimftprd.israelpost.co.il/mypost-zip/SearchZip-Lang" \\
+  -H "Ocp-Apim-Subscription-Key: ${KEY}" \\
+  --data-urlencode "CityID=1212" \\
+  --data-urlencode "StreetID=91992" \\
+  --data-urlencode "House=100" \\
+  --data-urlencode "Lang=he" \\
+  --data-urlencode "ByMaanimID=true"
+# => {"ReturnCode":0,...,"Result":{"zip":"6439612",...}}`,
+
+python: `import requests
+
+BASE = "https://apimftprd.israelpost.co.il/mypost-zip"
+HEADERS = {"Ocp-Apim-Subscription-Key": "${KEY}"}
+
+def get(endpoint, **params):
+    r = requests.get(f"{BASE}/{endpoint}", params=params, headers=HEADERS)
+    return r.json()["Result"]
+
+def find_zip(city, street, house, entry=""):
+    city_id   = get("getcities-lang", CityStartsWith=city, Lang="he")[0]["id"]
+    street_id = get("GetStreets-lang", CityID=city_id, SearchMode="ID-StartsWith",
+                    StartsWith=street, Lang="he")[0]["id"]
+    res = get("SearchZip-Lang", CityID=city_id, StreetID=street_id,
+              House=house, Entry=entry, Lang="he", ByMaanimID="true")
+    return res["zip"]
+
+print(find_zip("תל אביב", "דיזנגוף", 100))   # 6439612`,
+
+php: `<?php
+const BASE = "https://apimftprd.israelpost.co.il/mypost-zip";
+const KEY  = "${KEY}";
+
+function ilpost_get($endpoint, $params) {
+    $url = BASE . "/$endpoint?" . http_build_query($params);
+    $ctx = stream_context_create(["http" => [
+        "header" => "Ocp-Apim-Subscription-Key: " . KEY,
+    ]]);
+    $json = json_decode(file_get_contents($url, false, $ctx), true);
+    return $json["Result"];
+}
+
+function find_zip($city, $street, $house, $entry = "") {
+    $cityId   = ilpost_get("getcities-lang",
+                  ["CityStartsWith" => $city, "Lang" => "he"])[0]["id"];
+    $streetId = ilpost_get("GetStreets-lang",
+                  ["CityID" => $cityId, "SearchMode" => "ID-StartsWith",
+                   "StartsWith" => $street, "Lang" => "he"])[0]["id"];
+    $res = ilpost_get("SearchZip-Lang",
+              ["CityID" => $cityId, "StreetID" => $streetId, "House" => $house,
+               "Entry" => $entry, "Lang" => "he", "ByMaanimID" => "true"]);
+    return $res["zip"];
+}
+
+echo find_zip("תל אביב", "דיזנגוף", 100);   // 6439612`,
+
+node: `// Node 18+ (fetch מובנה) — ללא תלויות
+const BASE = "https://apimftprd.israelpost.co.il/mypost-zip";
+const HEADERS = { "Ocp-Apim-Subscription-Key": "${KEY}" };
+
+async function get(endpoint, params) {
+  const url = new URL(\`\${BASE}/\${endpoint}\`);
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  const r = await fetch(url, { headers: HEADERS });
+  return (await r.json()).Result;
+}
+
+async function findZip(city, street, house, entry = "") {
+  const cityId   = (await get("getcities-lang", { CityStartsWith: city, Lang: "he" }))[0].id;
+  const streetId = (await get("GetStreets-lang", { CityID: cityId,
+                    SearchMode: "ID-StartsWith", StartsWith: street, Lang: "he" }))[0].id;
+  const res = await get("SearchZip-Lang", { CityID: cityId, StreetID: streetId,
+                House: house, Entry: entry, Lang: "he", ByMaanimID: "true" });
+  return res.zip;
+}
+
+findZip("תל אביב", "דיזנגוף", 100).then(console.log);   // 6439612`,
+
+ruby: `require "net/http"
+require "json"
+require "uri"
+
+BASE = "https://apimftprd.israelpost.co.il/mypost-zip"
+KEY  = "${KEY}"
+
+def ilpost_get(endpoint, params)
+  uri = URI("#{BASE}/#{endpoint}")
+  uri.query = URI.encode_www_form(params)
+  req = Net::HTTP::Get.new(uri)
+  req["Ocp-Apim-Subscription-Key"] = KEY
+  res = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |h| h.request(req) }
+  JSON.parse(res.body)["Result"]
+end
+
+def find_zip(city, street, house, entry = "")
+  city_id   = ilpost_get("getcities-lang", CityStartsWith: city, Lang: "he")[0]["id"]
+  street_id = ilpost_get("GetStreets-lang", CityID: city_id,
+                SearchMode: "ID-StartsWith", StartsWith: street, Lang: "he")[0]["id"]
+  ilpost_get("SearchZip-Lang", CityID: city_id, StreetID: street_id,
+    House: house, Entry: entry, Lang: "he", ByMaanimID: "true")["zip"]
+end
+
+puts find_zip("תל אביב", "דיזנגוף", 100)   # 6439612`,
+};
+
+const codeBlock = $('code-block');
+function showLang(lang) { codeBlock.textContent = examples[lang]; }
+document.querySelectorAll('#lang-tabs .tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('#lang-tabs .tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active'); showLang(t.dataset.lang);
+}));
+showLang('curl');
+</script>
+</body>
+</html>
