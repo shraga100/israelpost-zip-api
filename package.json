@@ -1,7 +1,7 @@
 {
   "name": "israelpost-zip",
   "version": "1.0.0",
-  "description": "מנשק מינימליסטי ל-API איתור מיקוד של דואר ישראל",
+  "description": "ממשק מינימליסטי ל-API איתור מיקוד של דואר ישראל",
   "type": "commonjs",
   "main": "server.js",
   "scripts": {
